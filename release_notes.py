@@ -18,6 +18,21 @@ def timestamp_to_date(timestamp):
     return datetime.fromtimestamp(timestamp).strftime('%Y-%m-%d %H:%M:%S')
 
 
+# "git@host" is excluded: it is an SSH remote, not a personal address.
+EMAIL_PATTERN = r'(?<![\w.%+-])(?!git@)[\w.%+-]+@(?:[\w-]+\.)+[^\W\d_]{2,}\b'
+
+
+def redact_emails(text):
+    """
+    Remove email addresses from text, as the output is meant to be published.
+
+    "Name <address>" (e.g. Co-authored-by trailers) becomes "Name"; any other
+    address is replaced by "[email]".
+    """
+    text = re.sub(rf'[ \t]*<(?:mailto:)?{EMAIL_PATTERN}>', '', text)
+    return re.sub(EMAIL_PATTERN, '[email]', text)
+
+
 def is_semver_tag(tag):
     """
     Check if a tag follows semantic versioning (SemVer) format.
@@ -219,11 +234,10 @@ def get_repository_commits(repo_path, num_commits=10, branch=None,exclude_title_
             commit_data = {
                 'hash': commit.hexsha,
                 'short_hash': commit.hexsha[:7],
-                'author': commit.author.name,
-                'email': commit.author.email,
+                'author': redact_emails(commit.author.name or ''),
                 'timestamp': commit.authored_date,
-                'message': commit.message.strip(),
-                'message_short': first_line[:100],
+                'message': redact_emails(commit.message.strip()),
+                'message_short': redact_emails(first_line)[:100],
                 'type': commit_type,
                 'modified_files': sorted(commit.stats.files.keys()),
                 'modified_files_details': file_stats,
